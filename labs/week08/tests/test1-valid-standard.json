@@ -1,0 +1,10 @@
+{
+  "order_id": "ORD-001",
+  "customer": { "name": "Alice Johnson", "email": "alice@example.com" },
+  "items": [
+    { "product": "Wireless Earbuds", "quantity": 2, "unit_price": 29.99 },
+    { "product": "Phone Case", "quantity": 1, "unit_price": 14.99 }
+  ],
+  "shipping": "standard",
+  "payment_status": "confirmed"
+}
