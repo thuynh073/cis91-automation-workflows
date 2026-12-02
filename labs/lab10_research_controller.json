@@ -1,0 +1,531 @@
+{
+  "name": "[Main] Research Controller",
+  "nodes": [
+    {
+      "id": "2f8187c1-ea9b-4292-8cd0-14ab6f6644e7",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1180,
+        -220
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "9aa67f74-a130-4477-8dd6-b5329b796595",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1180,
+        20
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "2ff0ee56-4b1e-4421-a14d-6c0d1d7ea695",
+      "name": "Log Run Started",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -920,
+        -100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "vv11m7vewkUqfJmK",
+          "mode": "list",
+          "cachedResultName": "[Sub] Audit Logger"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "Research Controller",
+            "event": "run_started",
+            "details": "Beginning daily research scan",
+            "status": "info"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "a50399c2-1ec1-4709-a5d8-cdba5c5af71c",
+      "name": "Fetch Tech News",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "onError": "continueErrorOutput",
+      "position": [
+        -680,
+        -100
+      ],
+      "parameters": {
+        "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+        "options": {}
+      }
+    },
+    {
+      "id": "6c3b5020-8d99-4dc4-a620-c009ee64c726",
+      "name": "Log Fetch Failure",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "executeOnce": true,
+      "position": [
+        -440,
+        180
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "vv11m7vewkUqfJmK",
+          "mode": "list",
+          "cachedResultName": "[Sub] Audit Logger"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "Research Controller",
+            "event": "fetch_failed",
+            "details": "={{ 'News fetch failed: ' + ($json.error.message || 'unknown error') }}",
+            "status": "error"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "d9bb859e-6a22-46a1-a6be-722e60a42b6b",
+      "name": "Standardize Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = $input.all().map(item => item.json);\n\n// newsdata.io returns ONE item holding a `results` array; RSS Read returns one item per article\nconst articles = (input.length === 1 && Array.isArray(input[0].results)) ? input[0].results : input;\n\n// Take top 5 articles and standardize\nconst standardized = articles.slice(0, 5).map(article => ({\n  title: article.title,\n  description: article.description || article.contentSnippet || article.content || \"No description\",\n  source: article.source_id || article.creator || article.source || \"BBC News\",\n  url: article.link || article.url || \"#\"\n}));\n\nreturn standardized.map(a => ({ json: a }));"
+      }
+    },
+    {
+      "id": "46d8a78a-aee5-4821-b350-82f4a86da1bf",
+      "name": "Analyze Articles",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "onError": "continueErrorOutput",
+      "position": [
+        -200,
+        -100
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "3tMVr5fTFgyxDdtF",
+          "mode": "list",
+          "cachedResultName": "[Sub] Article Analyzer"
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "3af0813e-de81-4f63-a9ec-23a2fc6a1faa",
+      "name": "Log Analysis Failure",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "executeOnce": true,
+      "position": [
+        -200,
+        180
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "vv11m7vewkUqfJmK",
+          "mode": "list",
+          "cachedResultName": "[Sub] Audit Logger"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "Research Controller",
+            "event": "analysis_failed",
+            "details": "={{ 'Article analysis failed: ' + ($json.error.message || 'unknown error') }}",
+            "status": "error"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "8cbe6ffe-6108-4947-be9d-d41a904becb9",
+      "name": "Filter Relevant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        40,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const articles = $input.all().map(item => item.json);\nconst relevant = articles.filter(a => a.relevance_score >= 5);\nrelevant.sort((a, b) => b.relevance_score - a.relevance_score);\nreturn relevant.map(a => ({ json: a }));"
+      }
+    },
+    {
+      "id": "23eaba5e-ee4f-4fad-9938-936b2462c39a",
+      "name": "Format Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        -220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const articles = $input.all().map(item => item.json);\nconst date = new Date().toLocaleDateString('en-US', { \n  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' \n});\n\nlet briefing = `# Daily Research Briefing\\n## ${date}\\n\\n`;\nbriefing += `**${articles.length} relevant articles found:**\\n\\n`;\n\narticles.forEach((a, i) => {\n  briefing += `### ${i + 1}. ${a.title}\\n`;\n  briefing += `**Source:** ${a.source} | **Category:** ${a.category} | **Relevance:** ${a.relevance_score}/10\\n\\n`;\n  briefing += `${a.summary}\\n\\n`;\n  briefing += `**Key Takeaway:** ${a.key_takeaway}\\n\\n`;\n  briefing += `[Read Full Article](${a.url})\\n\\n---\\n\\n`;\n});\n\nreturn [{ json: { briefing, article_count: articles.length, date } }];"
+      }
+    },
+    {
+      "id": "a8da70ff-382e-4850-8f53-e19f3659e7be",
+      "name": "Log Briefing",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        280,
+        20
+      ],
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "0F40xBbHFuaeh5Qo",
+          "mode": "list",
+          "cachedResultName": "TH Briefings"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9de00184-5665-4e85-bf9d-9002f443ae08",
+      "name": "Log Run Completed",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "executeOnce": true,
+      "position": [
+        520,
+        20
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "vv11m7vewkUqfJmK",
+          "mode": "list",
+          "cachedResultName": "[Sub] Audit Logger"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "workflow": "Research Controller",
+            "event": "run_completed",
+            "details": "={{ 'Processed ' + $('Standardize Articles').all().length + ' articles, ' + $('Filter Relevant').all().length + ' relevant' }}",
+            "status": "success"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow",
+              "displayName": "workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "event",
+              "displayName": "event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log Run Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Log Run Started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run Started": {
+      "main": [
+        [
+          {
+            "node": "Fetch Tech News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Tech News": {
+      "main": [
+        [
+          {
+            "node": "Standardize Articles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Fetch Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Standardize Articles": {
+      "main": [
+        [
+          {
+            "node": "Analyze Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Articles": {
+      "main": [
+        [
+          {
+            "node": "Filter Relevant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Analysis Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Relevant": {
+      "main": [
+        [
+          {
+            "node": "Format Briefing",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Briefing": {
+      "main": [
+        [
+          {
+            "node": "Log Run Completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
