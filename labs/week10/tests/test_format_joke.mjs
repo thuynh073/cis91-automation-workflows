@@ -33,19 +33,26 @@ const jokeApiSample = {
 const cases = [
   ['1 item, live API shape', [sample], 1],
   ['1 item, JokeAPI v2 shape', [jokeApiSample], 1],
+  ['1 item, raw GitHub text wrapper', [{ data: JSON.stringify(sample) }], 1],
   ['3 items', [sample, { ...sample, id: 2, setup: 'A', punchline: 'B' }, { ...sample, id: 3 }], 3],
   ['HTTP failed -> fallback item', [{ error: { message: '503 Service Unavailable' } }], 1],
 ];
 
 let failures = 0;
+const payloadOf = (item) => {
+  if (typeof item.data === 'string') {
+    try { return JSON.parse(item.data); } catch { return {}; }
+  }
+  return item;
+};
 for (const [label, items, expectedCount] of cases) {
   const out = items.map((item) => run(item));
   const bad = out.filter((o) => !o || typeof o !== 'object' || !o.json || typeof o.json.joke_text !== 'string');
   const countOk = out.length === expectedCount;
-  const expectedText =
-    items[0].setup && (items[0].punchline || items[0].delivery)
-      ? `${items[0].setup} — ${items[0].punchline || items[0].delivery}`
-      : null;
+  const p = payloadOf(items[0]);
+  const expectedText = p.setup && (p.punchline || p.delivery)
+    ? `${p.setup} — ${p.punchline || p.delivery}`
+    : null;
   const textOk = expectedText === null || out[0].json.joke_text === expectedText;
   const ok = bad.length === 0 && countOk && textOk;
   if (!ok) failures++;

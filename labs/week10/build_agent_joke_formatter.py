@@ -28,16 +28,20 @@ NAME = "TH - Agent Built Joke Formatter"
 JOKE_URL = "https://raw.githubusercontent.com/thuynh073/cis91-automation-workflows/main/labs/week10/joke.json"
 
 FORMAT_CODE = """// Run Once for Each Item: read $json, return one object { json: {...} }
-const setup = String($json.setup ?? '').trim();
-const punchline = String($json.punchline ?? $json.delivery ?? '').trim();
+// raw.githubusercontent.com serves the fixture as text, so n8n may wrap it
+// in `data`; parse that string when present, otherwise use the JSON object.
+let payload = $json;
+if (typeof $json.data === 'string') {
+  try { payload = JSON.parse($json.data); } catch (e) { payload = {}; }
+}
+const setup = String(payload.setup ?? '').trim();
+const punchline = String(payload.punchline ?? payload.delivery ?? '').trim();
 
-// The fixture returns setup + punchline; JokeAPI-style responses use
-// setup + delivery. Either shape produces the same joke_text.
 const ok = setup.length > 0 && punchline.length > 0;
 
 return {
   json: {
-    ...$json,
+    ...payload,
     joke_text: ok ? `${setup} — ${punchline}` : 'Joke source unavailable: no setup/punchline returned',
     joke_source: ok ? 'github-raw-joke' : 'fallback',
   },

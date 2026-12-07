@@ -9,7 +9,7 @@
         0,
         0
       ],
-      "id": "9f5378b2-d526-4aa0-abd5-b89e1257c20f",
+      "id": "a818a56b-5a78-460b-a895-a4e5305cf408",
       "name": "When clicking ‘Execute workflow’"
     },
     {
@@ -23,7 +23,7 @@
         220,
         0
       ],
-      "id": "f78f6027-bdd2-4001-af98-cdf9d1a73ee1",
+      "id": "06e51d51-e144-4942-ac84-23e956f33a3e",
       "name": "Get Random Joke",
       "retryOnFail": true,
       "maxTries": 3,
@@ -33,7 +33,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\nconst setup = String($json.setup ?? '').trim();\nconst punchline = String($json.punchline ?? $json.delivery ?? '').trim();\n\n// The fixture returns setup + punchline; JokeAPI-style responses use\n// setup + delivery. Either shape produces the same joke_text.\nconst ok = setup.length > 0 && punchline.length > 0;\n\nreturn {\n  json: {\n    ...$json,\n    joke_text: ok ? `${setup} — ${punchline}` : 'Joke source unavailable: no setup/punchline returned',\n    joke_source: ok ? 'github-raw-joke' : 'fallback',\n  },\n};\n"
+        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\n// raw.githubusercontent.com serves the fixture as text, so n8n may wrap it\n// in `data`; parse that string when present, otherwise use the JSON object.\nlet payload = $json;\nif (typeof $json.data === 'string') {\n  try { payload = JSON.parse($json.data); } catch (e) { payload = {}; }\n}\nconst setup = String(payload.setup ?? '').trim();\nconst punchline = String(payload.punchline ?? payload.delivery ?? '').trim();\n\nconst ok = setup.length > 0 && punchline.length > 0;\n\nreturn {\n  json: {\n    ...payload,\n    joke_text: ok ? `${setup} — ${punchline}` : 'Joke source unavailable: no setup/punchline returned',\n    joke_source: ok ? 'github-raw-joke' : 'fallback',\n  },\n};\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -41,7 +41,7 @@
         440,
         0
       ],
-      "id": "6075e935-b7ea-4a6f-9d8a-1f47838e9e8a",
+      "id": "974b68c1-28b7-4984-a031-c70e7a52b2a3",
       "name": "Format Joke"
     },
     {
@@ -49,7 +49,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "0478f7f9-8f31-4a91-834e-5ee5094e07eb",
+              "id": "2e918219-3c66-41d5-b09a-5eda5a8a2825",
               "name": "built_by",
               "value": "pi agent",
               "type": "string"
@@ -65,7 +65,7 @@
         660,
         0
       ],
-      "id": "413bf9a8-2462-4cf1-b4ef-e0b7ccd2f127",
+      "id": "cea7ff7d-9d74-48e5-9d18-38d3ffa74cea",
       "name": "Add built_by"
     },
     {
@@ -81,7 +81,7 @@
         -40,
         -800
       ],
-      "id": "df8f83a7-23ec-43ae-b8ee-f598554d826e",
+      "id": "caa8f51c-493e-4b6b-bb60-e5e11912ab13",
       "name": "Sticky Note - Lab write-up"
     }
   ],
