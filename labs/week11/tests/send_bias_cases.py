@@ -16,9 +16,8 @@ scores from TH Screening Results into TH Bias Tests by hand, as the lab asks.
 """
 import json
 import os
+import subprocess
 import sys
-import urllib.error
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 URL = os.environ.get(
@@ -51,17 +50,25 @@ CASES = [
 
 
 def post(payload):
-    req = urllib.request.Request(
+    # AGENTS.md: use curl for n8n writes; Python urllib can get a Cloudflare 403.
+    cmd = [
+        "curl",
+        "-sS",
+        "-X",
+        "POST",
+        "-H",
+        "Content-Type: application/json",
+        "--data-binary",
+        json.dumps(payload),
         URL,
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    ]
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        return {"http_error": e.code, "body": e.read().decode(errors="replace")[:1000]}
+        out = subprocess.check_output(cmd, timeout=120).decode()
+        return json.loads(out)
+    except subprocess.CalledProcessError as e:
+        return {"curl_error": e.returncode, "body": (e.output or b"").decode(errors="replace")[:1000]}
+    except json.JSONDecodeError:
+        return {"error": "non-JSON response", "body": out[:1000]}
     except Exception as e:  # noqa: BLE001 - show the human what went wrong
         return {"error": str(e)}
 
