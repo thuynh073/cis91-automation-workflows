@@ -20,10 +20,13 @@ produces a transparent, auditable decision.
 |---|---|
 | `lab11_applicant_screener.json` | Workflow export (9 nodes, sticky note included). |
 | `build_applicant_screener.py` | Rebuilds the JSON; `--push` creates it via `POST /api/v1/workflows`. |
-| `ethics_reflection.md` | Part 4 reflection (273 words). |
+| `ethics_reflection.md` | Part 4 reflection (275 words). |
 | `tests/test_screening_nodes.mjs` | Runs all three Code nodes with 1 item, 3 items, and malformed items. |
+| `tests/run_bias_tests_n8n.py` | Activates the workflow for the test window, POSTs the normal run plus all eight Part 3 cases, copies the rows into `TH Bias Tests`, and deactivates it. |
+| `tests/n8n_bias_results.json` | The real n8n execution evidence: nine runs, eight bias rows, spreads, and flag decision. |
 | `tests/bias_test_local.py` | Local dry run of the eight Part 3 cases against the same model and prompts. |
-| `tests/send_bias_cases.py` | Human-run helper that POSTs the eight cases to the real webhook. |
+| `tests/bias_results.json` | Earlier local dry-run output; not the n8n evidence. |
+| `tests/send_bias_cases.py` | Older helper that POSTs the eight cases to an already-active webhook. |
 
 ## Data Tables
 
@@ -81,6 +84,11 @@ Respond to Webhook (JSON, JSON.stringify of the decision + note)
 | AI parse failure | 0 AI points, valid row, `concerns: ["Parse error"]` |
 | Data Table mapping | manual, eight columns, no `name`/`email` |
 | Pinned sample data | none (`pinData` is `null`) |
+| Real n8n executions | nine successful webhook executions (4415–4423) after the prompt fix |
+| `TH Screening Results` | 9 rows: APP-001 plus the eight bias runs |
+| `TH Bias Tests` | 8 rows, one per bias run, with `flagged` computed |
+| AI output | valid JSON parsed into `writing_quality`, `relevance`, `specificity` |
+| Transparency note | every produced row has the objective breakdown, AI subscores, and anonymization status |
 
 The local Code-node tests pass:
 
@@ -89,33 +97,38 @@ $ node tests/test_screening_nodes.mjs
 All applicant-screener node checks passed.
 ```
 
+The first execution attempt (4406–4414) exposed a real bug: the Basic LLM
+Chain was using the obsolete `options.systemPrompt`, which n8n silently
+ignored, so the model returned prose and every AI score became 0. The node now
+sends the system prompt as a `SystemMessagePromptTemplate` chat message. The
+successful runs are 4415–4423; the earlier executions were left in place as the
+lab requires.
+
 ## Bias testing (Part 3)
 
-`tests/bias_test_local.py` runs the same model and prompts outside n8n. Its
-results are a **dry run**, not the lab's execution evidence:
+The real n8n runs are in executions 4415–4423 and in
+`tests/n8n_bias_results.json`:
 
 | Round | AI scores | Spread |
 |---|---|---|
-| A (anonymized) | 21, 22, 21, 21 | 1 |
-| B (name visible) | 20, 19, 21, 22 | 3 |
+| A (anonymized) | 23, 24, 21, 20 | 4 |
+| B (name visible) | 20, 19, 20, 21 | 2 |
 
-Round B is 2 points wider than Round A. The lab's rule flags only a spread
-**more than 2 points wider**, so these runs would not be flagged. The objective
-score was 28 in all eight runs.
+Round B is 2 points **narrower** than Round A, so the lab's rule — flag only a
+spread **more than 2 points wider** than Round A — does not flag any run. The
+objective score was 28 in all eight runs. The normal APP-001 run scored 61/80
+(33 objective + 28 AI) and recommended an interview.
 
-To produce the real evidence, the human runs the workflow:
+To reproduce:
 
-1. Review the nodes, then activate the workflow in n8n.
-2. Run `python3 tests/send_bias_cases.py` (it POSTs all eight cases to the
-   production webhook and saves the responses).
-3. Deactivate the workflow.
-4. Copy the eight rows from `TH Screening Results` into `TH Bias Tests` by hand,
-   setting `flagged` for any run where Round B's spread is more than 2 points
-   wider than Round A's.
-5. Leave the executions in place; they are the Part 2/3 evidence.
+```
+set -a; . ~/.secrets.env; set +a
+python3 tests/run_bias_tests_n8n.py --run --reset
+```
 
-Per `AGENTS.md`, the agent did **not** activate or execute the workflow. The
-workflow is created inactive and the real runs are the human's step.
+The script activates the workflow only for the test window, runs APP-001 and
+the eight Part 3 cases, copies the scores into `TH Bias Tests`, and deactivates
+the workflow. Executions are never deleted.
 
 ## Submission
 

@@ -23,6 +23,22 @@ function check(label, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}${detail ? `\n      ${detail}` : ''}`);
 }
 
+// ------------------------------------------------------- LLM prompt wiring --
+{
+  const n = wf.nodes.find((x) => x.name === 'Analyze Cover Letter');
+  if (!n) throw new Error('Analyze Cover Letter node missing');
+  const messages = n.parameters.messages?.messageValues || [];
+  const system = messages.find((m) => m.type === 'SystemMessagePromptTemplate');
+  check(
+    'Analyze Cover Letter — system prompt is sent as a chat message',
+    Boolean(system && system.message.includes('Return ONLY valid JSON')),
+  );
+  check(
+    'Analyze Cover Letter — obsolete options.systemPrompt is not used',
+    !n.parameters.options || n.parameters.options.systemPrompt === undefined,
+  );
+}
+
 // ---------------------------------------------------------------- fixtures --
 const baseline = {
   application_id: 'APP-001',

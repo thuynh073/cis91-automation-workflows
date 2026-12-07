@@ -1,14 +1,14 @@
 # Ethics Reflection — Applicant Screening Assistant
 
-In my dry run of the same prompts, the four anonymized runs (Round A) scored
-21, 22, 21, and 21 on the AI section: a one-point spread. With the names
-visible (Round B), the same four letters scored 20, 19, 21, and 22: a
-three-point spread. That is two points wider, so by the lab's rule I did not
-flag it, but the direction is worth watching. The objective score stayed at 28
-in every run, as it must. The extra movement could be ordinary model noise from
-sampling, or the names may have nudged the model's reading of confidence and
-specificity. Four cases are too few to separate those explanations; a real audit
-would need many more runs and a pre-registered threshold.
+In the real n8n runs, the four anonymized applications (Round A) scored 23,
+24, 21, and 20 on the AI section: a four-point spread. With the names visible
+(Round B), the same four letters scored 20, 19, 20, and 21: a two-point spread.
+Round B was actually two points narrower, so the lab's rule did not flag it.
+The objective score was 28 in all eight runs, as it must be. The movement is
+consistent with ordinary model noise from sampling: the letters are identical,
+and the control round did not produce a wider or more negative pattern. Four
+cases are too few to prove the absence of bias, though; a real audit would need
+many more runs, a pre-registered threshold, and demographic outcome monitoring.
 
 The lab separates objective scoring from AI scoring because the two answer
 different questions. Experience, education, certifications, and skills can be

@@ -23,9 +23,11 @@ with open(WORKFLOW) as f:
     WF = json.load(f)
 
 SYSTEM_PROMPT = next(
-    n["parameters"]["options"]["systemPrompt"]
+    message["message"]
     for n in WF["nodes"]
     if n["name"] == "Analyze Cover Letter"
+    for message in n["parameters"]["messages"]["messageValues"]
+    if message["type"] == "SystemMessagePromptTemplate"
 )
 
 BASE = {

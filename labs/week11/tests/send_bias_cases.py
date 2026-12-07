@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Send the eight Part 3 bias-test cases to the n8n webhook.
+"""Send the eight Part 3 bias-test cases to an already-active n8n webhook.
 
-The agent does not run this: AGENTS.md reserves real executions for the human.
-After activating the workflow in n8n, run:
+This is the manual helper. The full run-and-log helper is
+`tests/run_bias_tests_n8n.py`, which activates the workflow for the test
+window, runs the cases, fills TH Bias Tests, and deactivates it again.
+
+Use this script only when the workflow is already active:
 
     python3 tests/send_bias_cases.py
 

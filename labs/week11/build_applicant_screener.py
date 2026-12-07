@@ -336,7 +336,20 @@ def build():
             {
                 "promptType": "define",
                 "text": USER_PROMPT,
-                "options": {"systemPrompt": SYSTEM_PROMPT},
+                # n8n's Basic LLM Chain (typeVersion 1.4+) takes the system
+                # prompt as a chat message, not as options.systemPrompt. The
+                # old option is silently ignored and the model sees only the
+                # user prompt, so it answers in prose and Combine Scores cannot
+                # parse JSON.
+                "messages": {
+                    "messageValues": [
+                        {
+                            "type": "SystemMessagePromptTemplate",
+                            "messageType": "text",
+                            "message": SYSTEM_PROMPT,
+                        }
+                    ]
+                },
             },
         ),
         node(
