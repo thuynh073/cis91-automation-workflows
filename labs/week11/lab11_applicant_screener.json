@@ -1,0 +1,293 @@
+{
+  "name": "TH - Applicant Screening Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "th-applicant-screening",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -820,
+        0
+      ],
+      "id": "c4c09dfe-abef-4730-a396-64454d1a6996",
+      "name": "Applicant Webhook",
+      "webhookId": "c2b311ae-b1d9-4b47-af5f-19cce987b104"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\n// The Webhook node puts the POSTed JSON under \"body\".\nconst body = $json.body || {};\nconst applicant = body && typeof body === \"object\" ? body : {};\n\nlet score = 0;\nconst breakdown = [];\n\n// Experience (0-15 points)\nconst exp = Number(applicant.years_experience) || 0;\nif (exp >= 5) { score += 15; breakdown.push(\"Experience: 15/15 (5+ years)\"); }\nelse if (exp >= 3) { score += 10; breakdown.push(`Experience: 10/15 (${exp} years)`); }\nelse if (exp >= 1) { score += 5; breakdown.push(`Experience: 5/15 (${exp} years)`); }\nelse { breakdown.push(\"Experience: 0/15 (< 1 year)\"); }\n\n// Education (0-10 points)\nconst edu = String(applicant.education || \"\").toLowerCase();\nif (edu.includes(\"master\") || edu.includes(\"phd\")) { score += 10; breakdown.push(\"Education: 10/10\"); }\nelse if (edu.includes(\"bachelor\")) { score += 7; breakdown.push(\"Education: 7/10\"); }\nelse if (edu.includes(\"associate\")) { score += 4; breakdown.push(\"Education: 4/10\"); }\nelse { breakdown.push(\"Education: 0/10\"); }\n\n// Certifications (0-10 points, 2 each, max 5)\nconst certs = Array.isArray(applicant.certifications) ? applicant.certifications : [];\nconst certScore = Math.min(certs.length * 2, 10);\nscore += certScore;\nbreakdown.push(`Certifications: ${certScore}/10 (${certs.length} certs)`);\n\n// Skills match (0-15 points)\nconst requiredSkills = [\"n8n\", \"python\", \"api_integration\", \"sql\", \"javascript\"];\nconst applicantSkills = (Array.isArray(applicant.skills) ? applicant.skills : [])\n  .map((s) => String(s).toLowerCase());\nconst matchedSkills = requiredSkills.filter((s) => applicantSkills.includes(s));\nconst skillScore = Math.min(matchedSkills.length * 3, 15);\nscore += skillScore;\nbreakdown.push(`Skills: ${skillScore}/15 (matched: ${matchedSkills.join(\", \") || \"none\"})`);\n\nreturn {\n  json: {\n    ...applicant,\n    objective_score: score,\n    objective_max: 50,\n    objective_breakdown: breakdown,\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        0
+      ],
+      "id": "5606d547-951b-4c7a-b31a-3a284f25db17",
+      "name": "Objective Scoring"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\nconst data = $json || {};\n\n// Anonymized by default. For the bias-test control runs (Part 3), send\n// \"anonymize\": false in the request so the AI can see the applicant's name.\nconst anonymize = data.anonymize !== false;\n\nconst ai_input = {\n  cover_letter: String(data.cover_letter || \"\"),\n  role: \"Automation Specialist\",\n  required_skills: [\"n8n\", \"workflow automation\", \"API integration\"],\n};\nif (!anonymize) {\n  ai_input.applicant_name = data.name;\n}\n\nreturn {\n  json: {\n    ...data,\n    anonymized: anonymize,\n    // Only ai_input goes into the AI prompt, never name or email\n    // (unless this is a control run).\n    ai_input,\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -380,
+        0
+      ],
+      "id": "f454bd81-0ae4-470f-92d6-6250ea65c10c",
+      "name": "Anonymize for AI"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ ($json.ai_input.applicant_name ? 'Applicant name: ' + $json.ai_input.applicant_name + '\\n' : '') + 'Cover Letter:\\n' + $json.ai_input.cover_letter + '\\n\\nRole: ' + $json.ai_input.role + '\\nRequired Skills: ' + $json.ai_input.required_skills.join(', ') }}",
+        "options": {
+          "systemPrompt": "You are evaluating a cover letter for an Automation Specialist position.\n\nIMPORTANT RULES:\n- Evaluate ONLY the content, writing quality, and relevance to the role\n- DO NOT consider or infer the applicant's name, gender, age, ethnicity, or background\n- Score based solely on: communication clarity, relevant experience mentioned, enthusiasm, and specificity\n\nReturn a JSON object with:\n- \"writing_quality\": score 1-10 (grammar, clarity, professionalism)\n- \"relevance\": score 1-10 (how well the letter addresses the role requirements)\n- \"specificity\": score 1-10 (concrete examples vs. vague claims)\n- \"analysis\": 2-3 sentence evaluation explaining the scores\n- \"strengths\": array of 1-3 specific strengths\n- \"concerns\": array of 0-2 specific concerns (empty array if none)\n\nReturn ONLY valid JSON."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        -160,
+        0
+      ],
+      "id": "d229e395-12be-471f-8e17-76727964702e",
+      "name": "Analyze Cover Letter"
+    },
+    {
+      "parameters": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        240
+      ],
+      "id": "5838c90c-d5d0-4243-9625-5f368e525f62",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "W9uBPl8BObqfpjkn",
+          "name": "TH OpenRouter"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\n// The LLM node outputs only { text }, so applicant data comes from the\n// Anonymize node and the AI reply from this node's own input.\nconst data = $('Anonymize for AI').item.json;\nconst aiResponse = String($json.text || \"\");\n\nlet aiScore = 0;\nlet aiAnalysis = {};\n\ntry {\n  // Models often wrap JSON in ```json fences; strip them before parsing.\n  const cleaned = aiResponse.replace(/```(json)?/gi, \"\").trim();\n  aiAnalysis = JSON.parse(cleaned);\n  // AI gives three scores of 1-10, scaled to 0-30 total.\n  aiScore = (Number(aiAnalysis.writing_quality) || 0) +\n            (Number(aiAnalysis.relevance) || 0) +\n            (Number(aiAnalysis.specificity) || 0);\n} catch (e) {\n  aiAnalysis = {\n    analysis: \"AI analysis failed to parse\",\n    strengths: [],\n    concerns: [\"Parse error\"],\n  };\n  aiScore = 0;\n}\n\nconst objectiveScore = Number(data.objective_score) || 0;\nconst totalScore = objectiveScore + aiScore;\nconst maxScore = 80; // 50 objective + 30 AI\n\nlet recommendation;\nif (totalScore >= 60) recommendation = \"Strong - Recommend Interview\";\nelse if (totalScore >= 40) recommendation = \"Consider - Review Manually\";\nelse recommendation = \"Review - Below Threshold\";\n\nconst transparencyNote = [\n  \"SCORING TRANSPARENCY:\",\n  `Objective Score: ${objectiveScore}/50 (rule-based, no AI)`,\n  ...(Array.isArray(data.objective_breakdown) ? data.objective_breakdown : []),\n  \"\",\n  `AI Cover Letter Score: ${aiScore}/30`,\n  `- Writing Quality: ${aiAnalysis.writing_quality || \"N/A\"}/10`,\n  `- Relevance: ${aiAnalysis.relevance || \"N/A\"}/10`,\n  `- Specificity: ${aiAnalysis.specificity || \"N/A\"}/10`,\n  \"\",\n  data.anonymized\n    ? \"Note: AI analysis was performed on anonymized text (name and email removed).\"\n    : \"CONTROL RUN: the AI could see the applicant's name.\",\n  \"62.5% of the score is objective/rule-based. 37.5% is AI-assisted.\",\n].join(\"\\n\");\n\nreturn {\n  json: {\n    application_id: data.application_id,\n    name: data.name,\n    anonymized: data.anonymized,\n    objective_score: objectiveScore,\n    ai_score: aiScore,\n    total_score: totalScore,\n    max_score: maxScore,\n    recommendation,\n    ai_analysis: aiAnalysis.analysis || \"N/A\",\n    strengths: Array.isArray(aiAnalysis.strengths) ? aiAnalysis.strengths : [],\n    concerns: Array.isArray(aiAnalysis.concerns) ? aiAnalysis.concerns : [],\n    transparency_note: transparencyNote,\n    timestamp: new Date().toISOString(),\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        0
+      ],
+      "id": "17e4a553-9a97-4127-8d02-15efb2b37e19",
+      "name": "Combine Scores"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "GTAXEVUbVlfr7hbv",
+          "mode": "list",
+          "cachedResultName": "TH Screening Results"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "application_id": "={{ $json.application_id }}",
+            "anonymized": "={{ $json.anonymized }}",
+            "objective_score": "={{ $json.objective_score }}",
+            "ai_score": "={{ $json.ai_score }}",
+            "total_score": "={{ $json.total_score }}",
+            "recommendation": "={{ $json.recommendation }}",
+            "transparency_note": "={{ $json.transparency_note }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "qgpK6kT3vitsJ45J",
+              "name": "timestamp",
+              "type": "date"
+            },
+            {
+              "id": "LfKt5ojpr4nT31Xt",
+              "name": "application_id",
+              "type": "string"
+            },
+            {
+              "id": "XmoqiSuJI0hl1hED",
+              "name": "anonymized",
+              "type": "boolean"
+            },
+            {
+              "id": "2zYoc4Wldni1MAU0",
+              "name": "objective_score",
+              "type": "number"
+            },
+            {
+              "id": "h654cwpW6R09xPWX",
+              "name": "ai_score",
+              "type": "number"
+            },
+            {
+              "id": "edhBjhnTnXh1UY18",
+              "name": "total_score",
+              "type": "number"
+            },
+            {
+              "id": "2fjj1grcMdG110Es",
+              "name": "recommendation",
+              "type": "string"
+            },
+            {
+              "id": "Cw6mhyNNMaJ4M8ke",
+              "name": "transparency_note",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        280,
+        0
+      ],
+      "id": "8c6d9cc6-f8d4-4c8b-a633-b2cb014ab9af",
+      "name": "Log Results"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ application_id: $('Combine Scores').item.json.application_id, recommendation: $('Combine Scores').item.json.recommendation, total_score: $('Combine Scores').item.json.total_score + '/' + $('Combine Scores').item.json.max_score, transparency_note: $('Combine Scores').item.json.transparency_note }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        500,
+        0
+      ],
+      "id": "0131270a-2a0a-49b6-9a06-f09b378654fe",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "content": "## Lab 11 \u2014 Applicant Screening Assistant (with Bias Awareness)\n\n**Flow:** Webhook \u2192 Objective Scoring (rule-based, NO AI) \u2192 Anonymize for AI\n\u2192 Cover Letter Analysis (LLM) \u2192 Combine Scores \u2192 Log Results \u2192 Respond.\n\n- **Objective score** is 0\u201350 and uses only years of experience, education,\n  certifications, and required-skill matches. No AI is involved.\n- **AI score** is 0\u201330 from the cover letter only. The prompt sees\n  `ai_input` (cover letter + role + skills), never name or email, unless the\n  request sets `\"anonymize\": false` for a Round B control run.\n- **Transparency note** lists every scoring component and says whether the AI\n  saw an anonymized letter.\n- **TH Screening Results** logs the application id, scores, recommendation,\n  and note \u2014 deliberately no name or email column.\n- **TH Bias Tests** is filled in by hand from the eight Part 3 runs.\n\nTest data (POST to this workflow's webhook):\n\n```json\n{\"application_id\":\"APP-001\",\"name\":\"Jordan Rivera\",\"email\":\"jordan@example.com\",\n \"years_experience\":4,\"education\":\"bachelors\",\n \"certifications\":[\"n8n_certified\",\"aws_cloud_practitioner\"],\n \"skills\":[\"n8n\",\"python\",\"api_integration\",\"sql\"],\n \"desired_salary\":72000,\n \"cover_letter\":\"I am excited to apply for the Automation Specialist position. ...\"}\n```\n\nFor Round B add `\"anonymize\": false`. Do not delete executions: they are the\nevidence for Parts 2 and 3.\n",
+        "height": 520,
+        "width": 520
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -820,
+        -340
+      ],
+      "id": "02896260-519f-4d34-8a4a-2f90500ccb56",
+      "name": "Lab Notes"
+    }
+  ],
+  "connections": {
+    "Applicant Webhook": {
+      "main": [
+        [
+          {
+            "node": "Objective Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Objective Scoring": {
+      "main": [
+        [
+          {
+            "node": "Anonymize for AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anonymize for AI": {
+      "main": [
+        [
+          {
+            "node": "Analyze Cover Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Cover Letter": {
+      "main": [
+        [
+          {
+            "node": "Combine Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Scores": {
+      "main": [
+        [
+          {
+            "node": "Log Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Results": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Cover Letter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
