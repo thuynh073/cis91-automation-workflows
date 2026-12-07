@@ -24,6 +24,7 @@ produces a transparent, auditable decision.
 | `tests/test_screening_nodes.mjs` | Runs all three Code nodes with 1 item, 3 items, and malformed items. |
 | `tests/run_bias_tests_n8n.py` | Activates the workflow for the test window, POSTs the normal run plus all eight Part 3 cases, copies the rows into `TH Bias Tests`, and deactivates it. |
 | `tests/n8n_bias_results.json` | The real n8n execution evidence: nine runs, eight bias rows, spreads, and flag decision. |
+| `tests/bias_comparison.md` | Human-readable table of all 8 bias runs plus the spread/flag calculation. |
 | `tests/bias_test_local.py` | Local dry run of the eight Part 3 cases against the same model and prompts. |
 | `tests/bias_results.json` | Earlier local dry-run output; not the n8n evidence. |
 | `tests/send_bias_cases.py` | Older helper that POSTs the eight cases to an already-active webhook. |
