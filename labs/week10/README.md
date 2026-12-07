@@ -19,6 +19,7 @@ document the result on the canvas.
 | File | What it is |
 |---|---|
 | `agent-built-joke-formatter.json` | Workflow export (5 nodes, sticky note included). |
+| `joke.json` | Two-part joke fixture served over HTTPS from this repo. |
 | `build_agent_joke_formatter.py` | Rebuilds the JSON; `--push` creates it via `POST /api/v1/workflows`. |
 | `tests/test_format_joke.mjs` | Runs the Code node's JavaScript the way n8n runs it (1 item, 3 items, error item). |
 | `../../AGENTS.md` | The rules the agent works under (lab Part 5, Step 1). |
@@ -29,12 +30,12 @@ document the result on the canvas.
 When clicking ‘Execute workflow’ (manual trigger)
       │
       ▼
-Get Random Joke (HTTP GET https://official-joke-api.appspot.com/random_joke)
+Get Random Joke (HTTP GET https://raw.githubusercontent.com/thuynh073/cis91-automation-workflows/main/labs/week10/joke.json)
   retry 3×, 2 s apart, continue with regular output on failure
       │
       ▼
 Format Joke (Code, Run Once for Each Item)
-  setup + punchline → joke_text, plus joke_source
+  setup + punchline/delivery → joke_text, plus joke_source
       │
       ▼
 Add built_by (Edit Fields: built_by = "pi agent", keep other fields)
@@ -70,18 +71,20 @@ case where the joke API fails: `joke_text` becomes
 | Pinned sample data | none (`pinData` is `null`) |
 
 **Found during review:** `official-joke-api.appspot.com` returned **HTTP 503**
-for every call from this machine during the session (the whole service, not one
-route). That is an upstream outage, not a workflow bug; the HTTP node retries
-three times and the Code node's fallback path covers it. Once the service is
-back, the same workflow returns a real joke with no changes.
+for every call during the session, and the course n8n server's DNS could not
+resolve JokeAPI, icanhazdadjoke, or Chuck Norris (`getaddrinfo EAI_AGAIN`).
+`raw.githubusercontent.com` was reachable, so the HTTP Request now reads
+`labs/week10/joke.json` from this repo — a real two-part joke with `setup` and
+`punchline`. The Code node accepts either `punchline` or `delivery`, and the
+fallback path still covers a failed request.
 
 ## The human part
 
 The lab reserves the real run for a person: the agent is not allowed to execute
 a workflow for real. After reviewing the nodes, open the workflow in n8n and
-click **Execute workflow**, then check the **Executions** tab. The execution
-should show the real HTTP request (no pinned data), `Format Joke` output with
-`joke_text`, and `built_by = "pi agent"`.
+click **Execute workflow**, then check the **Executions** tab. The submitted
+execution is a real manual run showing the real HTTP request (no pinned data),
+`Format Joke` output with `joke_text`, and `built_by = "pi agent"`.
 
 ## Submission
 

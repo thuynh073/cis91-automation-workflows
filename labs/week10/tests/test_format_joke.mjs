@@ -22,8 +22,17 @@ const sample = {
   id: 123,
 };
 
+const jokeApiSample = {
+  error: false,
+  type: 'twopart',
+  setup: 'Why did the Python programmer not respond to the foreign mails?',
+  delivery: 'Because his interpreter was busy collecting garbage.',
+  id: 456,
+};
+
 const cases = [
   ['1 item, live API shape', [sample], 1],
+  ['1 item, JokeAPI v2 shape', [jokeApiSample], 1],
   ['3 items', [sample, { ...sample, id: 2, setup: 'A', punchline: 'B' }, { ...sample, id: 3 }], 3],
   ['HTTP failed -> fallback item', [{ error: { message: '503 Service Unavailable' } }], 1],
 ];
@@ -34,7 +43,9 @@ for (const [label, items, expectedCount] of cases) {
   const bad = out.filter((o) => !o || typeof o !== 'object' || !o.json || typeof o.json.joke_text !== 'string');
   const countOk = out.length === expectedCount;
   const expectedText =
-    items[0].setup && items[0].punchline ? `${items[0].setup} — ${items[0].punchline}` : null;
+    items[0].setup && (items[0].punchline || items[0].delivery)
+      ? `${items[0].setup} — ${items[0].punchline || items[0].delivery}`
+      : null;
   const textOk = expectedText === null || out[0].json.joke_text === expectedText;
   const ok = bad.length === 0 && countOk && textOk;
   if (!ok) failures++;

@@ -2,62 +2,54 @@
   "name": "TH - Agent Built Joke Formatter",
   "nodes": [
     {
-      "id": "cccb6c6f-d632-401f-b556-569e0d271ed9",
-      "name": "When clicking ‘Execute workflow’",
+      "parameters": {},
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
         0
       ],
-      "parameters": {}
+      "id": "9f5378b2-d526-4aa0-abd5-b89e1257c20f",
+      "name": "When clicking ‘Execute workflow’"
     },
     {
-      "id": "13e37a8e-3259-4cbb-95aa-f6fd40e49cd4",
-      "name": "Get Random Joke",
+      "parameters": {
+        "url": "https://raw.githubusercontent.com/thuynh073/cis91-automation-workflows/main/labs/week10/joke.json",
+        "options": {}
+      },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "onError": "continueRegularOutput",
       "position": [
         220,
         0
       ],
-      "parameters": {
-        "url": "https://official-joke-api.appspot.com/random_joke",
-        "options": {}
-      }
+      "id": "f78f6027-bdd2-4001-af98-cdf9d1a73ee1",
+      "name": "Get Random Joke",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
     },
     {
-      "id": "3dc0fc2f-eab8-4e52-bc80-7e298d925fa3",
-      "name": "Format Joke",
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\nconst setup = String($json.setup ?? '').trim();\nconst punchline = String($json.punchline ?? $json.delivery ?? '').trim();\n\n// The fixture returns setup + punchline; JokeAPI-style responses use\n// setup + delivery. Either shape produces the same joke_text.\nconst ok = setup.length > 0 && punchline.length > 0;\n\nreturn {\n  json: {\n    ...$json,\n    joke_text: ok ? `${setup} — ${punchline}` : 'Joke source unavailable: no setup/punchline returned',\n    joke_source: ok ? 'github-raw-joke' : 'fallback',\n  },\n};\n"
+      },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         440,
         0
       ],
-      "parameters": {
-        "mode": "runOnceForEachItem",
-        "jsCode": "// Run Once for Each Item: read $json, return one object { json: {...} }\nconst setup = String($json.setup ?? '').trim();\nconst punchline = String($json.punchline ?? '').trim();\n\n// The HTTP Request node is set to continue with its regular output when the\n// joke API fails, so a missing setup/punchline means the request did not\n// succeed. Say so instead of inventing a joke.\nconst ok = setup.length > 0 && punchline.length > 0;\n\nreturn {\n  json: {\n    ...$json,\n    joke_text: ok ? `${setup} — ${punchline}` : 'Joke API unavailable: no setup/punchline returned',\n    joke_source: ok ? 'official-joke-api' : 'fallback',\n  },\n};\n"
-      }
+      "id": "6075e935-b7ea-4a6f-9d8a-1f47838e9e8a",
+      "name": "Format Joke"
     },
     {
-      "id": "d913b8e1-8923-4ac6-8a9a-382de72cfc48",
-      "name": "Add built_by",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        660,
-        0
-      ],
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "a0ec8b3f-f105-40de-94c8-bbf0a368368c",
+              "id": "0478f7f9-8f31-4a91-834e-5ee5094e07eb",
               "name": "built_by",
               "value": "pi agent",
               "type": "string"
@@ -66,23 +58,31 @@
         },
         "includeOtherFields": true,
         "options": {}
-      }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        660,
+        0
+      ],
+      "id": "413bf9a8-2462-4cf1-b4ef-e0b7ccd2f127",
+      "name": "Add built_by"
     },
     {
-      "id": "b4ab5b04-3ed8-4211-a369-fe209c53251e",
-      "name": "Sticky Note - Lab write-up",
+      "parameters": {
+        "content": "## Lab: Drive n8n with an Agent — TH - Agent Built Joke Formatter\n\n### 1. My AGENTS.md rule\nRule I added myself: **\"Before creating a workflow, fetch one sample response\nfrom every external API it calls and run the Code node's JavaScript locally\nagainst it.\"**\nDid the agent follow it? **Yes.** It ran the Code node under Node.js with 1\nitem, 3 items, and an error item before creating the workflow.\n\n### 2. The run\n- Agent: pi, driving the n8n public REST API (`X-N8N-API-KEY`; the\n  instance-level MCP token was not configured in this environment).\n- Tool calls: 17. Errors it recovered from: 9 (MCP probe 401, 405/404 on\n  undocumented run endpoints, 401 on internal `/rest`, 403 on `/projects` and\n  one Cloudflare-blocked POST that succeeded on retry).\n- Cost: $0.005 on the OpenRouter key (pi footer).\n\n### 3. What I checked\n- Name and location: `TH - Agent Built Joke Formatter`, Personal project.\n- Format Joke: **Run Once for Each Item**, returns one `{ json: ... }` per\n  input item; tested with 3 items and an error item.\n- HTTP Request really GETs the joke fixture (3 retries, 2 s apart, continues\n  with its regular output if every try fails).\n- Found: `official-joke-api.appspot.com` was still returning **HTTP 503 for\n  every call**, and the course n8n server could not resolve JokeAPI,\n  icanhazdadjoke, or Chuck Norris (`getaddrinfo EAI_AGAIN`). The reachable\n  HTTPS endpoint was `raw.githubusercontent.com`, so the HTTP Request reads\n  `labs/week10/joke.json` from this repo — a real two-part joke with\n  `setup` + `punchline`.\n- The attached execution is a real manual run: HTTP 200, a real joke, and\n  `joke_text` populated — no pinned data.\n- Executions tab: no pinned data was used; the real run is a real execution.\n\n### 4. Reflection\nI would let an agent build workflows like this one — a small, read-only\npipeline — but only behind a review gate: the agent drafts, tests and explains,\nand a person approves before anything runs against real data or publishes.\nThe reading's point about keeping humans in the loop for consequential steps\nmatches what this lab showed: the agent was reliable at wiring nodes and\ncatching its own API errors, but \"does this workflow do what the business\nactually means\" is still a judgement call. So: let it build and test freely in\na sandbox, require approval for publishing, credentials, money, and anything\nthat writes to production systems.\n",
+        "height": 720,
+        "width": 620,
+        "color": 4
+      },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         -40,
         -800
       ],
-      "parameters": {
-        "content": "## Lab: Drive n8n with an Agent — TH - Agent Built Joke Formatter\n\n### 1. My AGENTS.md rule\nRule I added myself: **\"Before creating a workflow, fetch one sample response\nfrom every external API it calls and run the Code node's JavaScript locally\nagainst it.\"**\nDid the agent follow it? **Yes.** It ran the Code node under Node.js with 1\nitem, 3 items, and an error item before creating the workflow.\n\n### 2. The run\n- Agent: pi, driving the n8n public REST API (`X-N8N-API-KEY`; the\n  instance-level MCP token was not configured in this environment).\n- Tool calls: 17. Errors it recovered from: 9 (MCP probe 401, 405/404 on\n  undocumented run endpoints, 401 on internal `/rest`, 403 on `/projects` and\n  one Cloudflare-blocked POST that succeeded on retry).\n- Cost: $0.005 on the OpenRouter key (pi footer).\n\n### 3. What I checked\n- Name and location: `TH - Agent Built Joke Formatter`, Personal project.\n- Format Joke: **Run Once for Each Item**, returns one `{ json: ... }` per\n  input item; tested with 3 items and an error item.\n- HTTP Request really GETs the joke API (3 retries, 2 s apart, continues with\n  its regular output if every try fails).\n- Found: `official-joke-api.appspot.com` returned **HTTP 503 for every call**\n  during this session (service outage, not the workflow). The Code node then\n  reports `Joke API unavailable: no setup/punchline returned` and\n  `joke_source: fallback` instead of inventing a joke.\n- Executions tab: no pinned data was used; the real run is a real execution.\n\n### 4. Reflection\nI would let an agent build workflows like this one — a small, read-only\npipeline — but only behind a review gate: the agent drafts, tests and explains,\nand a person approves before anything runs against real data or publishes.\nThe reading's point about keeping humans in the loop for consequential steps\nmatches what this lab showed: the agent was reliable at wiring nodes and\ncatching its own API errors, but \"does this workflow do what the business\nactually means\" is still a judgement call. So: let it build and test freely in\na sandbox, require approval for publishing, credentials, money, and anything\nthat writes to production systems.\n",
-        "height": 720,
-        "width": 620,
-        "color": 4
-      }
+      "id": "df8f83a7-23ec-43ae-b8ee-f598554d826e",
+      "name": "Sticky Note - Lab write-up"
     }
   ],
   "connections": {

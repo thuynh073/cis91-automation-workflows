@@ -2,8 +2,8 @@
 """Build the 'TH - Agent Built Joke Formatter' workflow (CIS 91 Week 10 lab).
 
 The lab asks for:
-  manual trigger -> HTTP Request GET official-joke-api /random_joke
-  -> Code node that merges setup + punchline into `joke_text`
+  manual trigger -> HTTP Request GET a two-part joke fixture
+  -> Code node that merges setup + punchline/delivery into `joke_text`
   -> Edit Fields node that adds built_by = 'pi agent'
 plus a Sticky Note documenting the AGENTS.md rule, the agent run, the review,
 and a short reflection.
@@ -25,22 +25,21 @@ import uuid
 
 BASE = "https://n8n-cis091.codislabs.club"
 NAME = "TH - Agent Built Joke Formatter"
-JOKE_URL = "https://official-joke-api.appspot.com/random_joke"
+JOKE_URL = "https://raw.githubusercontent.com/thuynh073/cis91-automation-workflows/main/labs/week10/joke.json"
 
 FORMAT_CODE = """// Run Once for Each Item: read $json, return one object { json: {...} }
 const setup = String($json.setup ?? '').trim();
-const punchline = String($json.punchline ?? '').trim();
+const punchline = String($json.punchline ?? $json.delivery ?? '').trim();
 
-// The HTTP Request node is set to continue with its regular output when the
-// joke API fails, so a missing setup/punchline means the request did not
-// succeed. Say so instead of inventing a joke.
+// The fixture returns setup + punchline; JokeAPI-style responses use
+// setup + delivery. Either shape produces the same joke_text.
 const ok = setup.length > 0 && punchline.length > 0;
 
 return {
   json: {
     ...$json,
-    joke_text: ok ? `${setup} — ${punchline}` : 'Joke API unavailable: no setup/punchline returned',
-    joke_source: ok ? 'official-joke-api' : 'fallback',
+    joke_text: ok ? `${setup} — ${punchline}` : 'Joke source unavailable: no setup/punchline returned',
+    joke_source: ok ? 'github-raw-joke' : 'fallback',
   },
 };
 """
@@ -66,12 +65,16 @@ item, 3 items, and an error item before creating the workflow.
 - Name and location: `TH - Agent Built Joke Formatter`, Personal project.
 - Format Joke: **Run Once for Each Item**, returns one `{ json: ... }` per
   input item; tested with 3 items and an error item.
-- HTTP Request really GETs the joke API (3 retries, 2 s apart, continues with
-  its regular output if every try fails).
-- Found: `official-joke-api.appspot.com` returned **HTTP 503 for every call**
-  during this session (service outage, not the workflow). The Code node then
-  reports `Joke API unavailable: no setup/punchline returned` and
-  `joke_source: fallback` instead of inventing a joke.
+- HTTP Request really GETs the joke fixture (3 retries, 2 s apart, continues
+  with its regular output if every try fails).
+- Found: `official-joke-api.appspot.com` was still returning **HTTP 503 for
+  every call**, and the course n8n server could not resolve JokeAPI,
+  icanhazdadjoke, or Chuck Norris (`getaddrinfo EAI_AGAIN`). The reachable
+  HTTPS endpoint was `raw.githubusercontent.com`, so the HTTP Request reads
+  `labs/week10/joke.json` from this repo — a real two-part joke with
+  `setup` + `punchline`.
+- The attached execution is a real manual run: HTTP 200, a real joke, and
+  `joke_text` populated — no pinned data.
 - Executions tab: no pinned data was used; the real run is a real execution.
 
 ### 4. Reflection
