@@ -22,6 +22,7 @@ document the result on the canvas.
 | `joke.json` | Two-part joke fixture served over HTTPS from this repo. |
 | `build_agent_joke_formatter.py` | Rebuilds the JSON; `--push` creates it via `POST /api/v1/workflows`. |
 | `tests/test_format_joke.mjs` | Runs the Code node's JavaScript the way n8n runs it (1 item, 3 items, error item). |
+| `execution-proof.png` | Executions-tab screenshot: success, real joke, `joke_text`. |
 | `../../AGENTS.md` | The rules the agent works under (lab Part 5, Step 1). |
 
 ## Flow
@@ -88,6 +89,7 @@ execution is a real manual run showing the real HTTP request (no pinned data),
 
 ## Submission
 
-The assignment asks for one thing: the workflow URL.
+The assignment asks for the workflow URL and an execution screenshot.
 
-https://n8n-cis091.codislabs.club/workflow/JkMj7d2wiLQ3kKuZ
+- **Workflow:** https://n8n-cis091.codislabs.club/workflow/JkMj7d2wiLQ3kKuZ
+- **Execution proof:** `execution-proof.png` (Executions tab, ID #4430)
